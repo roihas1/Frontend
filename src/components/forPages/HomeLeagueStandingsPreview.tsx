@@ -28,34 +28,116 @@ export type HomeLeagueStandingsVariant = "mobile" | "desktop";
 
 interface HomeLeagueStandingsPreviewProps {
   variant: HomeLeagueStandingsVariant;
+  /** When true (mobile only), render flush inside a parent status card. */
+  embedded?: boolean;
 }
 
 function PreviewBody({
   data,
   variant,
+  embedded = false,
 }: {
   data: LeagueStandingsPreviewData;
   variant: HomeLeagueStandingsVariant;
+  embedded?: boolean;
 }) {
   const globalLabel = data.global.label?.trim() || "Global";
   const { global, privateLeagues } = data;
 
   if (variant === "mobile") {
-    const privatePreview =
-      privateLeagues.length === 0
-        ? "No private leagues"
-        : privateLeagues.length === 1
-          ? `${privateLeagues[0].name.slice(0, 18)}${privateLeagues[0].name.length > 18 ? "…" : ""} #${privateLeagues[0].position}`
-          : `${privateLeagues.length} private leagues`;
+    const summaryLine = (
+      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 w-full min-w-0 pr-1 text-left">
+        <span className="font-semibold text-colors-nba-blue tabular-nums text-sm">
+          {globalLabel} #{global.position}
+        </span>
+        <span className="text-gray-400 text-sm" aria-hidden>
+          ·
+        </span>
+        <span className="text-sm text-gray-700 tabular-nums">
+          {global.totalPoints} pts
+        </span>
+      </div>
+    );
+
+    const details = (
+      <AccordionDetails className="pt-0 px-3 pb-3 border-t border-gray-100">
+        <div className="rounded-lg border border-indigo-200 bg-indigo-50/90 px-3 py-2.5 mb-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold uppercase text-indigo-900/80">
+              {globalLabel}
+            </span>
+            <span className="text-lg font-semibold text-colors-nba-blue tabular-nums">
+              #{global.position}
+            </span>
+          </div>
+          <p className="text-sm text-gray-800 mt-0.5">
+            Total:{" "}
+            <span className="font-medium tabular-nums">
+              {global.totalPoints}
+            </span>
+          </p>
+        </div>
+
+        <h3 className="text-xs font-semibold text-gray-500 uppercase mb-2">
+          Private
+        </h3>
+        <ul className="flex flex-col gap-2">
+          {privateLeagues.length === 0 ? (
+            <li className="rounded-lg border border-dashed border-gray-200 bg-gray-50/80 px-3 py-2.5 text-sm text-gray-600">
+              No private leagues yet
+            </li>
+          ) : (
+            privateLeagues.map((league) => (
+              <li key={league.id}>
+                <Link
+                  to="/league"
+                  state={{ league: { id: league.id, name: league.name } }}
+                  className="flex items-center justify-between gap-2 rounded-lg border border-gray-200 bg-gray-50/80 px-3 py-2.5 active:bg-gray-100"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium text-gray-900 text-sm truncate">
+                      {league.name}
+                    </p>
+                    <p className="text-xs text-gray-600">
+                      <span className="tabular-nums">
+                        {league.totalPoints}
+                      </span>{" "}
+                      pts
+                    </p>
+                  </div>
+                  <span className="text-base font-semibold text-colors-nba-blue tabular-nums shrink-0">
+                    #{league.position}
+                  </span>
+                  <ChevronRightIcon className="size-4 text-gray-400 shrink-0" />
+                </Link>
+              </li>
+            ))
+          )}
+        </ul>
+        <Link
+          to="/leagues"
+          className="mt-3 block text-center text-sm font-medium text-colors-nba-blue"
+        >
+          All leagues
+        </Link>
+      </AccordionDetails>
+    );
 
     return (
-      <section className="mb-2 px-1" aria-label="Your league standings">
+      <section
+        className={embedded ? undefined : "mb-2 px-1"}
+        aria-label="Your league standings"
+      >
         <Accordion
           defaultExpanded={false}
           disableGutters
           elevation={0}
           slots={{ heading: "div" }}
-          className="rounded-xl border border-gray-200 bg-white shadow-sm before:hidden"
+          className={
+            embedded
+              ? "bg-transparent shadow-none before:hidden"
+              : "rounded-xl border border-gray-200 bg-white shadow-sm before:hidden"
+          }
           sx={{
             "&:before": { display: "none" },
             "&.Mui-expanded": { margin: 0 },
@@ -79,84 +161,11 @@ function PreviewBody({
                 />
               </svg>
             }
-            className="px-3 py-2 min-h-0 [&.Mui-expanded]:min-h-0"
+            className="px-3 py-2.5 min-h-0 [&.Mui-expanded]:min-h-0"
           >
-            <div className="flex flex-col gap-1.5 w-full min-w-0 pr-2 text-left">
-              <span className="text-xs font-semibold uppercase tracking-wide text-gray-500">
-                Your standings
-              </span>
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-800">
-                <span className="font-semibold text-colors-nba-blue tabular-nums">
-                  {globalLabel} #{global.position}
-                </span>
-                <span className="text-gray-400" aria-hidden>
-                  ·
-                </span>
-                <span className="text-gray-700 truncate">{privatePreview}</span>
-              </div>
-            </div>
+            {summaryLine}
           </AccordionSummary>
-          <AccordionDetails className="pt-0 px-3 pb-3 border-t border-gray-100">
-            <div className="rounded-lg border border-indigo-200 bg-indigo-50/90 px-3 py-2.5 mb-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold uppercase text-indigo-900/80">
-                  {globalLabel}
-                </span>
-                <span className="text-lg font-semibold text-colors-nba-blue tabular-nums">
-                  #{global.position}
-                </span>
-              </div>
-              <p className="text-sm text-gray-800 mt-0.5">
-                Total:{" "}
-                <span className="font-medium tabular-nums">
-                  {global.totalPoints}
-                </span>
-              </p>
-            </div>
-
-            <h3 className="text-xs font-semibold text-gray-500 uppercase mb-2">
-              Private
-            </h3>
-            <ul className="flex flex-col gap-2">
-              {privateLeagues.length === 0 ? (
-                <li className="rounded-lg border border-dashed border-gray-200 bg-gray-50/80 px-3 py-2.5 text-sm text-gray-600">
-                  No private leagues yet
-                </li>
-              ) : (
-                privateLeagues.map((league) => (
-                  <li key={league.id}>
-                    <Link
-                      to="/league"
-                      state={{ league: { id: league.id, name: league.name } }}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-gray-200 bg-gray-50/80 px-3 py-2.5 active:bg-gray-100"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <p className="font-medium text-gray-900 text-sm truncate">
-                          {league.name}
-                        </p>
-                        <p className="text-xs text-gray-600">
-                          <span className="tabular-nums">
-                            {league.totalPoints}
-                          </span>{" "}
-                          pts
-                        </p>
-                      </div>
-                      <span className="text-base font-semibold text-colors-nba-blue tabular-nums shrink-0">
-                        #{league.position}
-                      </span>
-                      <ChevronRightIcon className="size-4 text-gray-400 shrink-0" />
-                    </Link>
-                  </li>
-                ))
-              )}
-            </ul>
-            <Link
-              to="/leagues"
-              className="mt-3 block text-center text-sm font-medium text-colors-nba-blue"
-            >
-              All leagues
-            </Link>
-          </AccordionDetails>
+          {details}
         </Accordion>
       </section>
     );
@@ -238,11 +247,23 @@ function PreviewBody({
  */
 const HomeLeagueStandingsPreview: React.FC<HomeLeagueStandingsPreviewProps> = ({
   variant,
+  embedded = false,
 }) => {
   const { standingsPreview, standingsPreviewLoading } =
     useLeagueStandingsPreview();
 
   if (standingsPreviewLoading) {
+    if (variant === "mobile" && embedded) {
+      return (
+        <div
+          className="px-3 py-2.5"
+          aria-busy="true"
+          aria-label="Loading your league standings"
+        >
+          <Skeleton variant="rounded" height={28} />
+        </div>
+      );
+    }
     return (
       <div
         className={
@@ -253,12 +274,19 @@ const HomeLeagueStandingsPreview: React.FC<HomeLeagueStandingsPreviewProps> = ({
         aria-busy="true"
         aria-label="Loading your league standings"
       >
-        <Skeleton variant="rounded" height={variant === "mobile" ? 72 : 120} />
+        <Skeleton variant="rounded" height={variant === "mobile" ? 48 : 120} />
       </div>
     );
   }
 
   if (!standingsPreview) {
+    if (variant === "mobile" && embedded) {
+      return (
+        <p className="px-3 py-2.5 text-sm text-gray-600">
+          Standings aren&apos;t available right now.
+        </p>
+      );
+    }
     return (
       <div
         className={
@@ -280,7 +308,9 @@ const HomeLeagueStandingsPreview: React.FC<HomeLeagueStandingsPreviewProps> = ({
     );
   }
 
-  return <PreviewBody data={standingsPreview} variant={variant} />;
+  return (
+    <PreviewBody data={standingsPreview} variant={variant} embedded={embedded} />
+  );
 };
 
 export default HomeLeagueStandingsPreview;

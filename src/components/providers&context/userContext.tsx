@@ -1,5 +1,5 @@
 // UserContext.tsx
-import React, { createContext, useState, useContext, ReactNode, useEffect } from 'react';
+import React, { createContext, useState, useContext, ReactNode } from 'react';
 
 interface UserContextType {
   role: string;
@@ -8,16 +8,17 @@ interface UserContextType {
 
 const UserContext = createContext<UserContextType | undefined>(undefined);
 
-export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [role, setRole] = useState<string>('user'); // Default role
+/** Read role synchronously so admin gates don't redirect before hydration. */
+function readStoredRole(): string {
+  try {
+    return localStorage.getItem('role') ?? 'user';
+  } catch {
+    return 'user';
+  }
+}
 
-  useEffect(() => {
-    // Check if the role is saved in localStorage when the app starts
-    const storedRole = localStorage.getItem('role');
-    if (storedRole) {
-      setRole(storedRole); // Set the role from localStorage if present
-    }
-  }, []);
+export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+  const [role, setRole] = useState<string>(readStoredRole);
 
   return (
     <UserContext.Provider value={{ role, setRole }}>

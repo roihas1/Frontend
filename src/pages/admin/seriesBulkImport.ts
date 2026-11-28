@@ -104,20 +104,28 @@ export function parseSeriesSheetRows(
       }
       const tournamentId =
         mapped.tournamentId || options.defaultTournamentId || undefined;
+      if (!mapped.seed1 || !mapped.seed2) {
+        throw new Error("seed1 and seed2 are required (1–8)");
+      }
+      const seed1 = parseNumber(mapped.seed1, "seed1");
+      const seed2 = parseNumber(mapped.seed2, "seed2");
+      if (seed1 < 1 || seed1 > 8) {
+        throw new Error("seed1 must be 1–8");
+      }
+      if (seed2 < 1 || seed2 > 8) {
+        throw new Error("seed2 must be 1–8");
+      }
       const payload: BulkSeriesPayload = {
         team1: mapped.team1,
         team2: mapped.team2,
-        seed1: parseNumber(mapped.seed1 || "0", "seed1"),
-        seed2: parseNumber(mapped.seed2 || "0", "seed2"),
+        seed1,
+        seed2,
         round: parseRound(mapped.round || "First Round"),
         conference: parseConference(mapped.conference || "West"),
         dateOfStart: parseDate(mapped.dateOfStart || ""),
         timeOfStart: mapped.timeOfStart || "19:00",
         ...(tournamentId ? { tournamentId } : {}),
       };
-      if (payload.seed1 < 1 || payload.seed1 > 8) {
-        throw new Error("seed1 must be 1–8");
-      }
       return { ok: true as const, rowNumber, payload };
     } catch (error) {
       return {

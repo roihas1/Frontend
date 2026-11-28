@@ -45,6 +45,7 @@ import {
 } from "../types/index";
 import ChampionsInput from "../components/forPages/ChampionsInput";
 import HomeLeagueStandingsPreview from "../components/forPages/HomeLeagueStandingsPreview";
+import MobileHomeStatusHeader from "../components/forPages/MobileHomeStatusHeader";
 import { useError } from "../components/providers&context/NotificationProvider";
 import { getErrorMessage } from "../api/getErrorMessage";
 import Tooltip from "@mui/material/Tooltip";
@@ -432,10 +433,14 @@ const HomePage: React.FC = () => {
 
   // checkTokenExpiration();
   useEffect(() => {
-    if (stage && stage != "Finish" && selectedTournamentId) {
-      setHasGuessedChampions(null);
-      checkIfGuessed();
+    if (!selectedTournamentId) return;
+    // All stages started: nothing left to check — avoid an endless loading skeleton.
+    if (!stage || stage === "Finish") {
+      setHasGuessedChampions(true);
+      return;
     }
+    setHasGuessedChampions(null);
+    void checkIfGuessed();
   }, [stage, selectedTournamentId]);
 
   useEffect(() => {
@@ -778,6 +783,11 @@ const HomePage: React.FC = () => {
   const nextSeriesStartLabel = nextSeriesStart
     ? nextSeriesStart.toLocaleString("he-IL", {
         timeZone: "Asia/Jerusalem",
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
       })
     : null;
 
@@ -809,187 +819,152 @@ const HomePage: React.FC = () => {
           </div>
         )}
 
-        {mobileMatchups.length > 0 && (
-          <div className="mb-2 rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
-            <div
-              className="flex flex-wrap gap-2 justify-center"
-              aria-live="polite"
-              aria-atomic="true"
-            >
-              <span
-                className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ${
-                  missingSeriesPicks > 0
-                    ? "bg-yellow-50 text-yellow-800"
-                    : "bg-green-50 text-green-700"
-                }`}
-              >
-                Missing picks: {missingSeriesPicks}
-              </span>
-              <span className="inline-flex items-center rounded-full bg-colors-nba-blue/10 px-2.5 py-1 text-xs font-semibold text-colors-nba-blue">
-                Series points: {totalSeriesPoints}
-              </span>
-              <span className="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-700">
-                Next start: {nextSeriesStartLabel ?? "No upcoming starts"}
-              </span>
+        <MobileHomeStatusHeader
+          missingSeriesPicks={missingSeriesPicks}
+          totalSeriesPoints={totalSeriesPoints}
+          nextSeriesStartLabel={nextSeriesStartLabel}
+          showSeriesStatus={mobileMatchups.length > 0}
+          hasPlayoffStages={hasPlayoffStages}
+          showChampCta={true}
+          isChampLoading={hasGuessedChampions === null}
+          needsChampionGuess={hasGuessedChampions === false}
+          champAriaExpanded={showMobileChampInput}
+          onOpenChampions={() => setShowMobileChampInput(true)}
+          championsEmptyState={
+            <div className="rounded-lg border border-dashed border-gray-300 bg-gray-50 px-3 py-3 text-center text-sm text-gray-600">
+              <p className="font-semibold text-gray-800 mb-0.5">
+                No playoff stages
+              </p>
+              <p>
+                Champion betting will appear after stages are created for this
+                tournament.
+              </p>
             </div>
-          </div>
-        )}
+          }
+        />
 
-        {hasPlayoffStages ? (
-          <>
-            {stage !== "Finish" && hasGuessedChampions === null ? (
-              <div className="mb-3 flex justify-center">
-                <Skeleton
-                  variant="rounded"
-                  height={50}
-                  sx={{ width: "100%", maxWidth: 320, borderRadius: "16px" }}
-                />
-              </div>
-            ) : (
-              <div className="flex justify-center">
-                <button
-                  type="button"
-                  aria-expanded={showMobileChampInput}
-                  className={`w-full max-w-xs min-h-[50px] px-6 py-3 text-[15px] font-bold rounded-2xl transition-all duration-200 mb-3 tracking-wide
-      ${
-        hasGuessedChampions !== false
-          ? "bg-white border border-colors-nba-blue/25 text-colors-nba-blue shadow-md shadow-blue-900/10 active:scale-[0.97] active:bg-blue-50"
-          : "bg-colors-nba-yellow text-black shadow-lg shadow-yellow-500/25 ring-1 ring-yellow-500/40 animate-scale-pulse motion-reduce:animate-none active:scale-[0.97]"
-      }
-    `}
-                  onClick={() => setShowMobileChampInput(true)}
-                >
-                  {hasGuessedChampions !== false
-                    ? "My champion picks"
-                    : "Guess the Champions"}
-                </button>
-              </div>
-            )}
-
-            <Modal
-              open={showMobileChampInput}
-              onClose={() => setShowMobileChampInput(false)}
-              closeAfterTransition
-              slotProps={{
-                backdrop: {
-                  sx: { backgroundColor: "rgba(0, 0, 0, 0.25)" },
-                },
-              }}
-              sx={{
-                display: "flex",
-                alignItems: "flex-start",
-                justifyContent: "center",
-              }}
+        {hasPlayoffStages && (
+          <Modal
+            open={showMobileChampInput}
+            onClose={() => setShowMobileChampInput(false)}
+            closeAfterTransition
+            slotProps={{
+              backdrop: {
+                sx: { backgroundColor: "rgba(0, 0, 0, 0.25)" },
+              },
+            }}
+            sx={{
+              display: "flex",
+              alignItems: "flex-start",
+              justifyContent: "center",
+            }}
+          >
+            <Slide
+              direction="down"
+              in={showMobileChampInput}
+              mountOnEnter
+              unmountOnExit
             >
-              <Slide
-                direction="down"
-                in={showMobileChampInput}
-                mountOnEnter
-                unmountOnExit
+              <Box
+                role="dialog"
+                aria-labelledby="mobile-champions-curtain-title"
+                sx={{
+                  position: "fixed",
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  width: "100%",
+                  maxHeight: "90dvh",
+                  bgcolor: "background.paper",
+                  borderBottomLeftRadius: 16,
+                  borderBottomRightRadius: 16,
+                  boxShadow: "0 8px 24px rgba(0, 0, 0, 0.15)",
+                  display: "flex",
+                  flexDirection: "column",
+                  overflow: "hidden",
+                  outline: "none",
+                }}
               >
                 <Box
-                  role="dialog"
-                  aria-labelledby="mobile-champions-curtain-title"
                   sx={{
-                    position: "fixed",
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    width: "100%",
-                    maxHeight: "90dvh",
-                    bgcolor: "background.paper",
-                    borderBottomLeftRadius: 16,
-                    borderBottomRightRadius: 16,
-                    boxShadow: "0 8px 24px rgba(0, 0, 0, 0.15)",
-                    display: "flex",
-                    flexDirection: "column",
-                    overflow: "hidden",
-                    outline: "none",
+                    flexShrink: 0,
+                    px: 2,
+                    pt: 1.5,
+                    pb: 1.5,
+                    borderBottom: "1px solid",
+                    borderColor: "divider",
                   }}
                 >
                   <Box
+                    aria-hidden
                     sx={{
-                      flexShrink: 0,
-                      px: 2,
-                      pt: 1.5,
-                      pb: 1.5,
-                      borderBottom: "1px solid",
-                      borderColor: "divider",
+                      width: 40,
+                      height: 4,
+                      bgcolor: "grey.300",
+                      borderRadius: 2,
+                      mx: "auto",
+                      mb: 1.5,
                     }}
-                  >
-                    <Box
-                      aria-hidden
-                      sx={{
-                        width: 40,
-                        height: 4,
-                        bgcolor: "grey.300",
-                        borderRadius: 2,
-                        mx: "auto",
-                        mb: 1.5,
-                      }}
-                    />
-                    <Box
-                      sx={{
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        gap: 2,
-                      }}
-                    >
-                      <h2
-                        id="mobile-champions-curtain-title"
-                        className="text-base font-semibold text-colors-nba-blue"
-                      >
-                        Champions Bets
-                      </h2>
-                      <button
-                        type="button"
-                        onClick={() => setShowMobileChampInput(false)}
-                        className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-sm font-medium text-colors-nba-blue active:bg-gray-100"
-                        aria-label="Close champions bets"
-                      >
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          strokeWidth={2}
-                          stroke="currentColor"
-                          className="size-5"
-                          aria-hidden
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            d="M6 18 18 6M6 6l12 12"
-                          />
-                        </svg>
-                      </button>
-                    </Box>
-                  </Box>
-
+                  />
                   <Box
                     sx={{
-                      flex: "1 1 auto",
-                      minHeight: 0,
                       display: "flex",
-                      flexDirection: "column",
-                      overflow: "hidden",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 2,
                     }}
                   >
-                    <ChampionsInput
-                      west={series.west}
-                      east={series.east}
-                      startDate={stageStartDate}
-                      stage={stage}
-                      setShowInput={setHasGuessedAndInput}
-                    />
+                    <h2
+                      id="mobile-champions-curtain-title"
+                      className="text-base font-semibold text-colors-nba-blue"
+                    >
+                      Champions Bets
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => setShowMobileChampInput(false)}
+                      className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-sm font-medium text-colors-nba-blue active:bg-gray-100"
+                      aria-label="Close champions bets"
+                    >
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        strokeWidth={2}
+                        stroke="currentColor"
+                        className="size-5"
+                        aria-hidden
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          d="M6 18 18 6M6 6l12 12"
+                        />
+                      </svg>
+                    </button>
                   </Box>
                 </Box>
-              </Slide>
-            </Modal>
-          </>
-        ) : (
-          <div className="mb-3 px-2">{championsStagesEmptyState}</div>
+
+                <Box
+                  sx={{
+                    flex: "1 1 auto",
+                    minHeight: 0,
+                    display: "flex",
+                    flexDirection: "column",
+                    overflow: "hidden",
+                  }}
+                >
+                  <ChampionsInput
+                    west={series.west}
+                    east={series.east}
+                    startDate={stageStartDate}
+                    stage={stage}
+                    setShowInput={setHasGuessedAndInput}
+                  />
+                </Box>
+              </Box>
+            </Slide>
+          </Modal>
         )}
 
         {mobileMatchups.length === 0 && !loadError && (
