@@ -1,7 +1,10 @@
 import React from "react";
 import { Box, Paper, Typography } from "@mui/material";
 import { nbaTeamsNicknamesReversed } from "../../components/forPages/championsInput/championsInputTeams";
-import { UserChampGuessesMap } from "./useComparingPageModel";
+import {
+  UserAllStagesChampGuessesMap,
+  UserChampGuessesMap,
+} from "./useComparingPageModel";
 
 type TeamGuess = {
   conference: string;
@@ -166,7 +169,7 @@ export function ChampComparisonRows({
           Prop
         </Typography>
         <Typography variant="caption" fontWeight={600} sx={{ p: 0.5 }}>
-          Key
+          Actual
         </Typography>
         {selectedUserIds.map((id) => (
           <Typography
@@ -228,6 +231,107 @@ export function ChampComparisonRows({
           </React.Fragment>
         ))}
       </Box>
+    </Box>
+  );
+}
+
+const STAGE_TITLES: Record<string, string> = {
+  "before playoffs": "Before playoffs",
+  "round 1": "After Round 1",
+  "round 2": "After Round 2",
+};
+
+function stageTitle(stage: string): string {
+  return STAGE_TITLES[stage.toLowerCase()] ?? stage;
+}
+
+/** Champion bets of every given stage, one block per stage, for the selected users. */
+export function AllStagesChampComparison({
+  stages,
+  guessesByUser,
+  selectedUserIds,
+  userShortNames,
+  championPointsByUser,
+}: {
+  stages: string[];
+  guessesByUser: UserAllStagesChampGuessesMap;
+  selectedUserIds: string[];
+  userShortNames: Record<string, string>;
+  /** Total champion points per user (stored only as a total, not per stage). */
+  championPointsByUser: Record<string, number>;
+}) {
+  if (stages.length === 0) {
+    return (
+      <Typography color="text.secondary" sx={{ px: 2, py: 2 }}>
+        No champion bets to compare yet.
+      </Typography>
+    );
+  }
+
+  return (
+    <Box>
+      <Box
+        sx={{
+          px: 1,
+          pb: 2,
+          display: "grid",
+          gridTemplateColumns: `minmax(80px,1fr) minmax(48px,0.5fr) repeat(${Math.max(
+            selectedUserIds.length,
+            1,
+          )}, minmax(0,1fr))`,
+          gap: 0.5,
+        }}
+      >
+        <Paper
+          variant="outlined"
+          sx={{ p: 0.75, display: "flex", alignItems: "center", gridColumn: "span 2" }}
+        >
+          <Typography variant="caption" fontWeight={700} sx={{ lineHeight: 1.2 }}>
+            Champion points (all stages)
+          </Typography>
+        </Paper>
+        {selectedUserIds.map((uid) => (
+          <Paper
+            key={uid}
+            variant="outlined"
+            sx={{
+              p: 0.75,
+              bgcolor: "rgba(29, 66, 138, 0.08)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Typography variant="caption" fontWeight={700} textAlign="center">
+              {userShortNames[uid] ?? uid}: {championPointsByUser[uid] ?? 0} Pts
+            </Typography>
+          </Paper>
+        ))}
+      </Box>
+      {stages.map((stage) => {
+        const userChampGuesses: UserChampGuessesMap = {};
+        for (const userId of selectedUserIds) {
+          const guesses = guessesByUser[userId]?.[stage];
+          if (guesses) userChampGuesses[userId] = guesses;
+        }
+        return (
+          <Box key={stage} sx={{ mb: 1 }}>
+            <Typography
+              variant="subtitle2"
+              fontWeight={700}
+              sx={{ px: 1, pb: 0.5, color: "#1D428A" }}
+            >
+              {stageTitle(stage)}
+            </Typography>
+            <ChampComparisonRows
+              stage={stage}
+              userChampGuesses={userChampGuesses}
+              selectedUserIds={selectedUserIds}
+              userShortNames={userShortNames}
+            />
+          </Box>
+        );
+      })}
     </Box>
   );
 }

@@ -16,13 +16,15 @@ import {
 } from "@mui/material";
 import { User } from "../../types";
 import CustomSelectInput from "../../components/form/CustomSelectInput";
-import ChampColumn from "../../components/forPages/ChampColumn";
-import ChampGuessColumn from "../../components/forPages/ChampGuessColumn";
 import InstructionPaper from "../../components/forPages/ComparisonInstruction";
 import ClearUsersButton from "../../components/forPages/ClearUsersButton";
 import BetColumn from "../../components/forPages/BetColumn";
 import GuessColumn from "../../components/forPages/GuessColumn";
-import { useComparingPageModel } from "./useComparingPageModel";
+import {
+  championBetStages,
+  useComparingPageModel,
+} from "./useComparingPageModel";
+import { AllStagesChampComparison } from "./champComparisonRows";
 
 export type ComparingPageDesktopViewProps = ReturnType<
   typeof useComparingPageModel
@@ -41,22 +43,17 @@ const ComparingPageDesktopView: React.FC<ComparingPageDesktopViewProps> = (
     selectedSeries,
     selectedSeriesName,
     selectedUsers,
-    selectedStage,
     selectedLeague,
     usersGuesses,
-    userChampGuesses,
-    comparisonType,
     betsType,
-    showSeriesSelection,
-    showChampSelection,
+    isChampionsSeries,
+    userAllStagesChampGuesses,
     open,
     isLoadingInitial,
     isLoadingUser,
     handleOpenModal,
     handleCloseModal,
-    handleChangeType,
     handleBetsType,
-    handleStageSelection,
     handleLeagueSelection,
     handleSeriesSelection,
     handleSelectionUsers,
@@ -67,28 +64,23 @@ const ComparingPageDesktopView: React.FC<ComparingPageDesktopViewProps> = (
     getFantasyPoints,
   } = model;
   const selectedUsersCount = Object.keys(selectedUsers).length;
+  const selectedUserIds = Object.keys(selectedUsers);
+  const userShortNames: Record<string, string> = {};
+  const championPointsByUser: Record<string, number> = {};
+  for (const id of selectedUserIds) {
+    const u = users[id];
+    championPointsByUser[id] = u?.championPoints ?? 0;
+    userShortNames[id] =
+      id === currentUser?.id
+        ? "You"
+        : `${u?.firstName ?? ""} ${u?.lastName ?? ""}`.trim() ||
+          selectedUsers[id];
+  }
 
   return (
     <div className="flex flex-col items-center space-y-4">
       <div className="sticky top-2 z-20 w-full bg-gray-100/95 backdrop-blur-sm border-b border-gray-200 pb-2">
         <div className="flex w-full justify-between items-center px-8">
-          <div className="flex justify-start">
-            <FormControl>
-              <FormLabel>Comparison type</FormLabel>
-              <RadioGroup row value={comparisonType} onChange={handleChangeType}>
-                <FormControlLabel
-                  value="Series"
-                  control={<Radio size="small" color="default" />}
-                  label="Series"
-                />
-                <FormControlLabel
-                  value="Champ"
-                  control={<Radio size="small" color="default" />}
-                  label="Champ"
-                />
-              </RadioGroup>
-            </FormControl>
-          </div>
           <div className="flex items-center mx-auto space-x-2">
             <h1 className="text-2xl font-semibold underline mb-2">
               Users comparison
@@ -141,7 +133,7 @@ const ComparingPageDesktopView: React.FC<ComparingPageDesktopViewProps> = (
           </Modal>
         </div>
         <div className="flex justify-between items-center mb-4 w-full ">
-          {showSeriesSelection && series && (
+          {series && (
             <div className="w-1/5 truncate mb-4 ml-8 mt-2 pt-2 ">
               <FormControl fullWidth>
                 <InputLabel>Select Series</InputLabel>
@@ -160,20 +152,6 @@ const ComparingPageDesktopView: React.FC<ComparingPageDesktopViewProps> = (
                     id,
                     name,
                   }))}
-                />
-              </FormControl>
-            </div>
-          )}
-          {showChampSelection && passedStages && (
-            <div className="w-1/5 truncate mb-4 ml-8 mt-2 pt-2 ">
-              <FormControl fullWidth variant="outlined">
-                <InputLabel className="px-2">Select Champ Stage</InputLabel>
-                <CustomSelectInput
-                  id="1"
-                  value={selectedStage}
-                  label="Select Champ Stage"
-                  onChange={handleStageSelection}
-                  options={passedStages}
                 />
               </FormControl>
             </div>
@@ -285,11 +263,10 @@ const ComparingPageDesktopView: React.FC<ComparingPageDesktopViewProps> = (
           )}
         </div>
         <div className="px-8 pb-1 text-sm text-gray-600">
-          {selectedLeague?.name ?? "No league"} · {selectedUsersCount} users ·{" "}
-          {comparisonType}
+          {selectedLeague?.name ?? "No league"} · {selectedUsersCount} users
         </div>
       </div>
-      {!selectedSeries && !selectedSeriesName && !selectedStage && (
+      {!selectedSeries && !selectedSeriesName && (
         <InstructionPaper />
       )}
       {isLoadingInitial && (
@@ -297,7 +274,30 @@ const ComparingPageDesktopView: React.FC<ComparingPageDesktopViewProps> = (
           Loading…
         </Typography>
       )}
-      {showSeriesSelection && selectedSeriesName && (
+      {isChampionsSeries && (
+        <div className="px-8 pb-10">
+          <h1 className="text-2xl font-semibold text-black text-center shadow-md p-4 rounded-2xl w-fit mx-auto mb-6">
+            {selectedSeriesName}
+          </h1>
+          {selectedUserIds.length > 0 ? (
+            <div className="max-w-4xl mx-auto">
+              <AllStagesChampComparison
+                stages={championBetStages(passedStages ?? [])}
+                guessesByUser={userAllStagesChampGuesses}
+                selectedUserIds={selectedUserIds}
+                userShortNames={userShortNames}
+                championPointsByUser={championPointsByUser}
+              />
+            </div>
+          ) : (
+            <Typography color="text.secondary" textAlign="center">
+              Add users to compare their champion bets.
+            </Typography>
+          )}
+        </div>
+      )}
+
+      {selectedSeriesName && !isChampionsSeries && (
         <div className="relative flex w-full justify-between items-center mb-10 px-8">
           <div className="flex">
             <FormControl>
@@ -328,17 +328,15 @@ const ComparingPageDesktopView: React.FC<ComparingPageDesktopViewProps> = (
         </div>
       )}
 
+      {!isChampionsSeries && (
       <div className="flex w-full pl-8">
         <div className="w-1/5  mt-12">
-          {showSeriesSelection &&
-          allSeriesBets &&
+          {          allSeriesBets &&
           allSeriesBets[selectedSeries] ? (
             <BetColumn
               betsData={allSeriesBets[selectedSeries]}
               isSpontaneous={betsType === "Spontaneous"}
             />
-          ) : showChampSelection && selectedStage ? (
-            <ChampColumn selectedStage={selectedStage} />
           ) : (
             <div />
           )}
@@ -379,7 +377,18 @@ const ComparingPageDesktopView: React.FC<ComparingPageDesktopViewProps> = (
                         )}
                       </div>
                     </Tooltip>
-                    <p className="p-2">{getFantasyPoints(userId)}Pts</p>
+                    {usersGuesses?.[userId] ? (
+                      // Two short lines in the same height as the single "Pts" line,
+                      // so the guess rows stay aligned with the bet names on the left.
+                      <div className="px-2 py-1 text-xs leading-4 text-right whitespace-nowrap">
+                        <div>{getFantasyPoints(userId)}Pts</div>
+                        <div className="font-semibold text-colors-nba-blue">
+                          Series {usersGuesses[userId].seriesPoints ?? 0}Pts
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="p-2">{getFantasyPoints(userId)}Pts</p>
+                    )}
 
                     <svg
                       xmlns="http://www.w3.org/2000/svg"
@@ -399,18 +408,13 @@ const ComparingPageDesktopView: React.FC<ComparingPageDesktopViewProps> = (
                   </div>
 
                   <div className="flex flex-col">
-                    {showSeriesSelection && usersGuesses?.[userId] ? (
+                    {usersGuesses?.[userId] ? (
                       <GuessColumn
                         guessData={usersGuesses[userId]}
                         isSpontaneous={betsType === "Spontaneous"}
                         allSeriesBets={allSeriesBets}
                         selectedSeries={selectedSeries}
                         isLoading={isLoadingUser}
-                      />
-                    ) : userChampGuesses?.[userId] ? (
-                      <ChampGuessColumn
-                        guessData={userChampGuesses[userId]}
-                        stage={selectedStage}
                       />
                     ) : (
                       <p> No guess data available</p>
@@ -421,6 +425,7 @@ const ComparingPageDesktopView: React.FC<ComparingPageDesktopViewProps> = (
             })}
         </div>
       </div>
+      )}
     </div>
   );
 };

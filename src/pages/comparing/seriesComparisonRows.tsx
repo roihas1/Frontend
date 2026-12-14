@@ -42,6 +42,16 @@ function buildGuessBlocks(
 
   const blocks: GuessBlock[] = [];
 
+  blocks.push({
+    label: "Series points",
+    actual: "—",
+    users: selectedUserIds.map((userId) => ({
+      userId,
+      text: String(usersGuesses?.[userId]?.seriesPoints ?? 0),
+      highlight: false,
+    })),
+  });
+
   if (!isSpontaneous) {
     blocks.push({
       label: "Games",

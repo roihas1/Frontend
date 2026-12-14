@@ -1,4 +1,5 @@
 import {
+  BestOf7ChartPoint,
   DistributionRow,
   GuessStatsChampionSnapshot,
   GuessStatsDataSnapshot,
@@ -30,15 +31,34 @@ export function computeDivergenceEntropy(option1Pct: number, option2Pct: number)
   return maxEntropy === 0 ? 0 : round((entropy / maxEntropy) * 100);
 }
 
-export function computeBestOf7Histogram(bestOf7Votes: Record<string, number>): Array<{
-  games: string;
-  votes: number;
-}> {
+/**
+ * Bars for the best-of-7 chart. When picks are split by team, returns
+ * team1 in 4,5,6,7 then team2 in 7,6,5,4; otherwise the combined 4-7 bars.
+ */
+export function computeBestOf7Histogram(
+  series: Pick<GuessStatsSeriesSnapshot, "bestOf7Votes" | "bestOf7ByTeam" | "team1" | "team2">,
+): BestOf7ChartPoint[] {
   const labels = ["4", "5", "6", "7"];
-  return labels.map((games) => ({
-    games,
-    votes: bestOf7Votes[games] ?? 0,
-  }));
+  if (!series.bestOf7ByTeam) {
+    return labels.map((games) => ({
+      key: games,
+      games,
+      votes: series.bestOf7Votes[games] ?? 0,
+    }));
+  }
+  const byTeam = series.bestOf7ByTeam;
+  const side = (s: 1 | 2, team: string, order: string[]) =>
+    order.map((games) => ({
+      key: `${s}-${games}`,
+      games,
+      votes: byTeam[s][games] ?? 0,
+      side: s,
+      team,
+    }));
+  return [
+    ...side(1, series.team1, labels),
+    ...side(2, series.team2, [...labels].reverse()),
+  ];
 }
 
 export function toSeriesDistributionRows(

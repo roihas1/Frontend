@@ -29,7 +29,7 @@ const InstructionPaper = () => (
         <strong>2. Choose Your Rivals 👥:</strong> Use the search bar to find them.
       </li>
       <li>
-        <strong>3. Pick Your Betting Style 🎯:</strong> Compare Series Bets or Championship Picks. If you go with Series, choose between **Regular** and **Spontaneous** bets.
+        <strong>3. Pick Your Betting Style 🎯:</strong> For a series, choose between **Regular** and **Spontaneous** bets. To compare Championship Picks, pick **Champion bets (all stages)** in the series list.
       </li>
       <li>
         <strong>4. Watch the Showdown 📊:</strong> See who made the boldest predictions and how their scores stack up!
