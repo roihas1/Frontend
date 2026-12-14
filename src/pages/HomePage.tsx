@@ -46,6 +46,10 @@ import {
 import ChampionsInput from "../components/forPages/ChampionsInput";
 import HomeLeagueStandingsPreview from "../components/forPages/HomeLeagueStandingsPreview";
 import MobileHomeStatusHeader from "../components/forPages/MobileHomeStatusHeader";
+import MobileConferenceTabs, {
+  type MobileConferenceTab,
+  type MobileConferenceTabId,
+} from "../components/forPages/MobileConferenceTabs";
 import { useError } from "../components/providers&context/NotificationProvider";
 import { getErrorMessage } from "../api/getErrorMessage";
 import Tooltip from "@mui/material/Tooltip";
@@ -246,6 +250,8 @@ const HomePage: React.FC = () => {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [showMobileChampInput, setShowMobileChampInput] =
     useState<boolean>(false);
+  const [mobileConferenceTab, setMobileConferenceTab] =
+    useState<MobileConferenceTabId>("west");
   const [hasGuessedChampions, setHasGuessedChampions] = useState<
     boolean | null
   >(null);
@@ -772,6 +778,39 @@ const HomePage: React.FC = () => {
     if (!matchup.id || getSeriesStartAt(matchup) <= now) return false;
     return isSeriesGuessMissing(matchup.id);
   }).length;
+  const countMissingPicks = (matchups: Series[]) =>
+    matchups.filter((matchup) => {
+      if (!matchup.id || getSeriesStartAt(matchup) <= now) return false;
+      return isSeriesGuessMissing(matchup.id);
+    }).length;
+  const mobileConferenceTabs: MobileConferenceTab[] = [
+    ...(series.west.length > 0
+      ? [
+          {
+            id: "west" as const,
+            label: "West",
+            missingCount: countMissingPicks(series.west),
+          },
+        ]
+      : []),
+    ...(series.east.length > 0
+      ? [
+          {
+            id: "east" as const,
+            label: "East",
+            missingCount: countMissingPicks(series.east),
+          },
+        ]
+      : []),
+  ];
+  // Fall back to the first available tab if the stored one has no series.
+  const activeMobileConferenceTab: MobileConferenceTabId | null =
+    mobileConferenceTabs.find((tab) => tab.id === mobileConferenceTab)?.id ??
+    mobileConferenceTabs[0]?.id ??
+    null;
+  const activeConferenceMatchups = activeMobileConferenceTab
+    ? series[activeMobileConferenceTab]
+    : [];
   const totalSeriesPoints = Object.values(userPointsPerSeries ?? {}).reduce(
     (sum, points) => sum + points,
     0,
@@ -974,54 +1013,59 @@ const HomePage: React.FC = () => {
           </div>
         )}
 
-        {[
-          "NBA Finals",
-          "Conference Finals",
-          "Conference Semifinals",
-          "First Round",
-        ].map((round) => {
-          // Filter conferences that have matchups in this round
-          const conferencesWithMatchups = ["finals", "west", "east"].filter(
-            (conference) =>
-              series[conference as keyof typeof series].some(
-                (matchup) => matchup.round === round,
-              ),
-          );
+        {series.finals.length > 0 && (
+          <section className="mb-5" aria-labelledby="home-nba-finals-heading">
+            <h3
+              id="home-nba-finals-heading"
+              className="text-sm font-semibold uppercase tracking-wide text-gray-500 mb-2 px-1"
+            >
+              NBA Finals
+            </h3>
+            <div className="space-y-2">
+              {series.finals.map((matchup) => (
+                <MobileSeriesCard
+                  key={matchup.id}
+                  series={matchup}
+                  userPoints={userPointsPerSeries?.[matchup.id ?? ""] ?? 0}
+                  guessStatus={getSeriesGuessStatus(matchup.id)}
+                  fetchData={() => fetchHomepageData({ silent: true })}
+                />
+              ))}
+            </div>
+          </section>
+        )}
 
-          if (conferencesWithMatchups.length === 0) return null; // Skip if no matchups in this round
+        {mobileConferenceTabs.length > 0 && activeMobileConferenceTab && (
+          <>
+            {mobileConferenceTabs.length > 1 && (
+              <MobileConferenceTabs
+                tabs={mobileConferenceTabs}
+                activeId={activeMobileConferenceTab}
+                onChange={setMobileConferenceTab}
+              />
+            )}
 
-          return (
-            <div key={round} className="mb-8 last:mb-0">
-              {/* Round Title (Skip "NBA Finals" title) */}
+            <div
+              role="tabpanel"
+              id={`home-conference-panel-${activeMobileConferenceTab}`}
+              aria-labelledby={`home-conference-tab-${activeMobileConferenceTab}`}
+            >
+              {[
+                "Conference Finals",
+                "Conference Semifinals",
+                "First Round",
+              ].map((round) => {
+                const matchupsInRound = activeConferenceMatchups.filter(
+                  (matchup) => matchup.round === round,
+                );
 
-              <h3 className="text-lg font-bold text-center text-colors-nba-blue border-b-2 border-colors-nba-blue/20 pb-2 mt-2 mb-3">
-                {round}
-              </h3>
-
-              {/* Loop through conferences that have matchups in this round */}
-              {conferencesWithMatchups.map((conference) => {
-                const matchupsInRound = series[
-                  conference as keyof typeof series
-                ].filter((matchup) => matchup.round === round);
-
-                if (matchupsInRound.length === 0) return null; // Skip empty conferences
-
-                const conferenceName =
-                  conference === "west"
-                    ? "Western Conference"
-                    : conference === "east"
-                      ? "Eastern Conference"
-                      : "NBA Finals";
+                if (matchupsInRound.length === 0) return null;
 
                 return (
-                  <div key={conference} className="mb-3">
-                    {/* Conference Title (Skip if it's the NBA Finals) */}
-                    {conference !== "finals" && (
-                      <h4 className="text-sm font-medium text-center text-gray-600 border-b border-gray-200 pb-1 mb-2">
-                        {conferenceName}
-                      </h4>
-                    )}
-
+                  <div key={round} className="mb-6 last:mb-0">
+                    <h3 className="text-sm font-semibold uppercase tracking-wide text-gray-500 mb-2 px-1">
+                      {round}
+                    </h3>
                     <div className="space-y-2">
                       {matchupsInRound.map((matchup) => (
                         <MobileSeriesCard
@@ -1039,8 +1083,8 @@ const HomePage: React.FC = () => {
                 );
               })}
             </div>
-          );
-        })}
+          </>
+        )}
       </div>
 
       {/* Desktop View: standings sidebar + bracket */}
