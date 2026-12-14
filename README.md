@@ -24,3 +24,7 @@ Welcome to the **NBA Playoff Prediction App** frontend repository! This is a **R
 ---
 
 
+
+## ECS: new runtime variable
+
+`VAPID_PUBLIC_KEY` (Web Push) must be set on the frontend task. It has to be the same public key as the backend's `VAPID_PUBLIC_KEY`. It is injected into `config.js` at container start via `envsubst`; if empty, the push opt-in UI is hidden. See the backend README ("ECS deployment checklist") for the full list and deploy order.
