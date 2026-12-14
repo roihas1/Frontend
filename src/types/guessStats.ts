@@ -22,6 +22,16 @@ export interface DistributionRow {
   stage?: string;
 }
 
+/** One bar of the best-of-7 chart: picks of `games` games, for one team (or all teams). */
+export interface BestOf7ChartPoint {
+  key: string;
+  games: string;
+  votes: number;
+  /** 1 or 2 when split by picked team; undefined for the combined fallback. */
+  side?: 1 | 2;
+  team?: string;
+}
+
 export interface GuessStatsSeriesSnapshot {
   seriesId: string;
   seriesLabel: string;
@@ -31,6 +41,8 @@ export interface GuessStatsSeriesSnapshot {
   team2: string;
   teamWin: { 1: number; 2: number };
   bestOf7Votes: Record<string, number>;
+  /** Best-of-7 picks split by the team the user picked to win; null if the API didn't send it. */
+  bestOf7ByTeam: { 1: Record<string, number>; 2: Record<string, number> } | null;
   playerMatchup: Record<string, { 1: number; 2: number; label: string }>;
   spontaneous: Record<string, { 1: number; 2: number; label: string }>;
 }

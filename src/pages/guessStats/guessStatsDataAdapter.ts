@@ -23,6 +23,7 @@ type GuessStatsEndpointPayload = {
     };
     counts?: {
       bestOf7?: Record<string, unknown>;
+      bestOf7ByTeam?: Record<string, Record<string, unknown>>;
     };
     betsMeta?: {
       playerMatchup?: Array<{
@@ -73,6 +74,16 @@ function toSeriesSnapshotFromStatsEndpoint(
   const spontaneousPct =
     percentages.spontaneousMatchups ?? percentages.spontaneousMacthups ?? {};
   const bestOf7Counts = row.counts?.bestOf7 ?? {};
+  const bestOf7ByTeamRaw = row.counts?.bestOf7ByTeam;
+  const toGamesCounts = (counts: Record<string, unknown> | undefined) => ({
+    "4": safeNumber(counts?.["4"]),
+    "5": safeNumber(counts?.["5"]),
+    "6": safeNumber(counts?.["6"]),
+    "7": safeNumber(counts?.["7"]),
+  });
+  const bestOf7ByTeam = bestOf7ByTeamRaw
+    ? { 1: toGamesCounts(bestOf7ByTeamRaw["1"]), 2: toGamesCounts(bestOf7ByTeamRaw["2"]) }
+    : null;
 
   const playerMatchupMeta = row.betsMeta?.playerMatchup ?? [];
   const spontaneousMeta = row.betsMeta?.spontaneous ?? [];
@@ -128,6 +139,7 @@ function toSeriesSnapshotFromStatsEndpoint(
       "6": safeNumber(bestOf7Counts["6"]),
       "7": safeNumber(bestOf7Counts["7"]),
     },
+    bestOf7ByTeam,
     playerMatchup,
     spontaneous,
   };

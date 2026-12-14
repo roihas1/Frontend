@@ -1,5 +1,9 @@
 import React, { useMemo } from "react";
-import { DistributionRow, GuessStatsSeriesSnapshot } from "../../../types/guessStats";
+import {
+  BestOf7ChartPoint,
+  DistributionRow,
+  GuessStatsSeriesSnapshot,
+} from "../../../types/guessStats";
 import BestOf7BarChart from "./charts/BestOf7BarChart";
 import MatchupDistributionGrid from "./charts/MatchupDistributionGrid";
 import TeamWinPieChart from "./charts/TeamWinPieChart";
@@ -9,7 +13,7 @@ interface SeriesStatsSectionProps {
   selectedSeries: GuessStatsSeriesSnapshot | null;
   allSeries: GuessStatsSeriesSnapshot[];
   teamWinPie: Array<{ name: string; value: number }>;
-  bestOf7Chart: Array<{ games: string; votes: number }>;
+  bestOf7Chart: BestOf7ChartPoint[];
   rows: DistributionRow[];
 }
 
@@ -69,7 +73,7 @@ const SeriesStatsSection: React.FC<SeriesStatsSectionProps> = ({
           const seriesSpontaneousRows = normalizeLabels(
             seriesRows.filter((row) => row.category === "spontaneous"),
           );
-          const bestOf7SeriesChart = computeBestOf7Histogram(series.bestOf7Votes);
+          const bestOf7SeriesChart = computeBestOf7Histogram(series);
 
           return (
             <details
@@ -135,7 +139,7 @@ const SeriesStatsSection: React.FC<SeriesStatsSectionProps> = ({
         <div className="rounded-xl border border-gray-200 bg-white p-4">
           <h3 className="font-semibold mb-2">Best of 7 Votes</h3>
           <p className="text-xs text-gray-600 mb-2">
-            Bar height shows how many users picked 4, 5, 6, or 7 games.
+            Bar height shows how many users picked each team to win in 4, 5, 6, or 7 games.
           </p>
           <BestOf7BarChart data={bestOf7Chart} />
         </div>

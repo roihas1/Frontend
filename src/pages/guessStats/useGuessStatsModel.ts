@@ -93,7 +93,7 @@ export function useGuessStatsModel() {
 
   const bestOf7Chart = useMemo(() => {
     if (!selectedSeries) return [];
-    return computeBestOf7Histogram(selectedSeries.bestOf7Votes);
+    return computeBestOf7Histogram(selectedSeries);
   }, [selectedSeries]);
 
   const teamWinPie = useMemo(() => {
