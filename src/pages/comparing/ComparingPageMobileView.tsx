@@ -16,8 +16,6 @@ import {
   RadioGroup,
   Stack,
   TextField,
-  ToggleButton,
-  ToggleButtonGroup,
   Typography,
 } from "@mui/material";
 import { alpha } from "@mui/material/styles";
@@ -28,7 +26,8 @@ import CustomSelectInput from "../../components/form/CustomSelectInput";
 import InstructionPaper from "../../components/forPages/ComparisonInstruction";
 import { useComparingPageModel } from "./useComparingPageModel";
 import { SeriesComparisonRows } from "./seriesComparisonRows";
-import { ChampComparisonRows } from "./champComparisonRows";
+import { AllStagesChampComparison } from "./champComparisonRows";
+import { championBetStages } from "./useComparingPageModel";
 
 export type ComparingPageMobileViewProps = ReturnType<
   typeof useComparingPageModel
@@ -48,22 +47,17 @@ const ComparingPageMobileView: React.FC<ComparingPageMobileViewProps> = (
     selectedSeries,
     selectedSeriesName,
     selectedUsers,
-    selectedStage,
     selectedLeague,
     usersGuesses,
-    userChampGuesses,
-    comparisonType,
     betsType,
-    showSeriesSelection,
-    showChampSelection,
+    isChampionsSeries,
+    userAllStagesChampGuesses,
     open,
     isLoadingInitial,
     isLoadingUser,
     handleOpenModal,
     handleCloseModal,
-    handleChangeType,
     handleBetsType,
-    handleStageSelection,
     handleLeagueSelection,
     handleSeriesSelection,
     handleSelectionUsers,
@@ -95,15 +89,13 @@ const ComparingPageMobileView: React.FC<ComparingPageMobileViewProps> = (
     return m;
   }, [selectedUserIds, users, currentUser?.id]);
 
-  const handleComparisonMode = (
-    _e: React.MouseEvent<HTMLElement>,
-    value: string | null,
-  ) => {
-    if (value === null) return;
-    handleChangeType({
-      target: { value },
-    } as React.ChangeEvent<HTMLInputElement>);
-  };
+  const championPointsByUser = useMemo(() => {
+    const points: Record<string, number> = {};
+    for (const id of selectedUserIds) {
+      points[id] = users[id]?.championPoints ?? 0;
+    }
+    return points;
+  }, [selectedUserIds, users]);
 
   return (
     <Box sx={{ pb: 6, px: 1.5, pt: 1, position: "relative" }}>
@@ -171,21 +163,8 @@ const ComparingPageMobileView: React.FC<ComparingPageMobileViewProps> = (
           </IconButton>
         </Box>
 
-        <ToggleButtonGroup
-          exclusive
-          fullWidth
-          value={comparisonType}
-          onChange={handleComparisonMode}
-          size="small"
-          sx={{ mb: 1.5 }}
-        >
-          <ToggleButton value="Series">Series</ToggleButton>
-          <ToggleButton value="Champ">Champ</ToggleButton>
-        </ToggleButtonGroup>
-
         <Typography variant="caption" color="text.secondary" display="block">
-          {selectedLeague?.name ?? "No league"} · {selectedUsersCount} users ·{" "}
-          {comparisonType}
+          {selectedLeague?.name ?? "No league"} · {selectedUsersCount} users
         </Typography>
       </Box>
 
@@ -219,7 +198,7 @@ const ComparingPageMobileView: React.FC<ComparingPageMobileViewProps> = (
         </DialogContent>
       </Dialog>
 
-      {showSeriesSelection && series && (
+      {series && (
         <FormControl fullWidth sx={{ mb: 2 }}>
           <InputLabel id="mob-series-label">Series</InputLabel>
           <CustomSelectInput
@@ -235,19 +214,6 @@ const ComparingPageMobileView: React.FC<ComparingPageMobileViewProps> = (
               id,
               name,
             }))}
-          />
-        </FormControl>
-      )}
-
-      {showChampSelection && passedStages?.length > 0 && (
-        <FormControl fullWidth sx={{ mb: 2 }}>
-          <InputLabel className="px-2">Champ stage</InputLabel>
-          <CustomSelectInput
-            id="mob-champ"
-            value={selectedStage}
-            label="Champ stage"
-            onChange={handleStageSelection}
-            options={passedStages}
           />
         </FormControl>
       )}
@@ -442,13 +408,19 @@ const ComparingPageMobileView: React.FC<ComparingPageMobileViewProps> = (
         </Stack>
       )}
 
-      {!selectedSeries && !selectedSeriesName && !selectedStage && (
+      {!selectedSeries && !selectedSeriesName && (
         <Box sx={{ py: 2 }}>
           <InstructionPaper />
         </Box>
       )}
 
-      {showSeriesSelection && selectedSeriesName && (
+      {isChampionsSeries && (
+        <Typography variant="subtitle2" sx={{ mb: 1, textAlign: "center" }}>
+          {selectedSeriesName}
+        </Typography>
+      )}
+
+      {selectedSeriesName && !isChampionsSeries && (
         <FormControl component="fieldset" sx={{ mb: 2 }}>
           <Typography component="legend" variant="caption" sx={{ mb: 0.5 }}>
             Bets type
@@ -474,8 +446,7 @@ const ComparingPageMobileView: React.FC<ComparingPageMobileViewProps> = (
         </FormControl>
       )}
 
-      {showSeriesSelection &&
-        selectedSeries &&
+      {        selectedSeries &&
         allSeriesBets[selectedSeries] &&
         selectedUserIds.length > 0 && (
           <SeriesComparisonRows
@@ -488,12 +459,13 @@ const ComparingPageMobileView: React.FC<ComparingPageMobileViewProps> = (
           />
         )}
 
-      {showChampSelection && selectedStage && selectedUserIds.length > 0 && (
-        <ChampComparisonRows
-          stage={selectedStage}
-          userChampGuesses={userChampGuesses}
+      {isChampionsSeries && selectedUserIds.length > 0 && (
+        <AllStagesChampComparison
+          stages={championBetStages(passedStages ?? [])}
+          guessesByUser={userAllStagesChampGuesses}
           selectedUserIds={selectedUserIds}
           userShortNames={userShortNames}
+          championPointsByUser={championPointsByUser}
         />
       )}
     </Box>

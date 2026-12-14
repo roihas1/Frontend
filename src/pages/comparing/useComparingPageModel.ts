@@ -57,6 +57,8 @@ export type UsersGuessesMap = {
     teamWon: Guess;
     playerMatchups: object[];
     spontaneousGuesses: object[];
+    /** Points earned in the selected series; null/undefined if not calculated yet. */
+    seriesPoints?: number | null;
   };
 };
 
@@ -67,6 +69,20 @@ export type UserChampGuessesMap = {
     mvpGuesses: [];
   };
 };
+
+/** userId -> stage name -> that user's champion guesses for the stage. */
+export type UserAllStagesChampGuessesMap = {
+  [userId: string]: { [stage: string]: UserChampGuessesMap[string] };
+};
+
+/** Pseudo series id: picking it in the series list compares champion bets of every stage. */
+export const CHAMPIONS_SERIES_ID = "__champion-bets__";
+export const CHAMPIONS_SERIES_LABEL = "Champion bets (all stages)";
+
+/** Stages that have champion bets, in display order (the "Finish" stage has none). */
+export function championBetStages(passedStages: string[]): string[] {
+  return passedStages.filter((stage) => stage.toLowerCase() !== "finish");
+}
 
 type ComparisonSeriesCatalogEntry = {
   id: string;
@@ -104,21 +120,17 @@ export function useComparingPageModel() {
   const [usersGuesses, setUsersGuesses] = useState<UsersGuessesMap>();
 
   const [open, setOpen] = useState<boolean>(false);
-  const [showSeriesSelection, setShowSeriesSelection] = useState<boolean>(true);
-  const [showChampSelection, setShowChampSelection] = useState<boolean>(false);
-  const [comparisonType, setComparisonType] = useState<string>("Series");
   const [betsType, setBetsType] = useState<string>("Regular");
-  const [selectedStage, setSelectedStage] = useState<string>("");
   const [selectedLeague, setSelectedLeague] = useState<League>();
-  const [userChampGuesses, setUserChampGuesses] =
-    useState<UserChampGuessesMap>();
+  const [userAllStagesChampGuesses, setUserAllStagesChampGuesses] =
+    useState<UserAllStagesChampGuessesMap>({});
+  const isChampionsSeries = selectedSeries === CHAMPIONS_SERIES_ID;
   const [searchResults, setSearchResults] = useState<User[]>([]);
   const isCurrentUserSelected = useRef<boolean>(false);
   const selectedUsersRef = useRef(selectedUsers);
   /** Prevents repeated init + GET /private-league/.../users when callbacks churn after overrideUsers loads. */
   const comparisonSecondUserInitRef = useRef<string | undefined>(undefined);
   const defaultLeagueInitRef = useRef(false);
-  const inFlightChampRefetchesRef = useRef<Set<string>>(new Set());
 
   const queryClient = useQueryClient();
 
@@ -157,7 +169,10 @@ export function useComparingPageModel() {
       const response = await axiosInstance.get(`/series/${selectedSeries}/bets`);
       return response.data;
     },
-    enabled: Boolean(selectedSeries) && Boolean(selectedTournamentId),
+    enabled:
+      Boolean(selectedSeries) &&
+      !isChampionsSeries &&
+      Boolean(selectedTournamentId),
     staleTime: 3 * 60 * 1000,
     gcTime: 5 * 60 * 1000,
   });
@@ -196,13 +211,22 @@ export function useComparingPageModel() {
     return base;
   }, [currentUser, overrideUsers, compareTargetUser]);
 
+  const passedStages = useMemo(
+    () => comparisonData?.passedStages || [],
+    [comparisonData],
+  );
+
   const series = useMemo(() => {
     const result: { [key: string]: string } = {};
+    // Listed first so it's easy to find; only once some champion stage has started.
+    if (championBetStages(passedStages).length > 0) {
+      result[CHAMPIONS_SERIES_ID] = CHAMPIONS_SERIES_LABEL;
+    }
     for (const entry of seriesCatalog) {
       result[entry.id] = `${entry.team1} vs ${entry.team2} (${entry.round})`;
     }
     return result;
-  }, [seriesCatalog]);
+  }, [seriesCatalog, passedStages]);
 
   const overallAutocompleteOptions = useMemo(() => {
     const byId = new Map<string, User>();
@@ -218,11 +242,6 @@ export function useComparingPageModel() {
     return Array.from(byId.values());
   }, [searchResults, selectedUsers, users]);
 
-  const passedStages = useMemo(
-    () => comparisonData?.passedStages || [],
-    [comparisonData],
-  );
-
   const leagues = useMemo(() => {
     if (!comparisonData) return [];
     const raw = comparisonData as Record<string, unknown>;
@@ -232,15 +251,6 @@ export function useComparingPageModel() {
       [];
     return [...(list as League[]), { name: "Overall", users: [] }];
   }, [comparisonData]);
-
-  const selectedUserIds = useMemo(
-    () => Object.keys(selectedUsers).sort(),
-    [selectedUsers],
-  );
-  const selectedUserIdsKey = useMemo(
-    () => selectedUserIds.join("|"),
-    [selectedUserIds],
-  );
 
   const debouncedSearch = useMemo(
     () =>
@@ -310,12 +320,8 @@ export function useComparingPageModel() {
       leagueArg: League,
       extraUsers?: Record<string, User>,
     ): Promise<Record<string, User>> => {
-      const shouldPreserveSelectedUsers = showChampSelection;
-      const previousSelectedUsers = selectedUsers;
-      if (!shouldPreserveSelectedUsers) {
-        setSelectedUsers({});
-        isCurrentUserSelected.current = false;
-      }
+      setSelectedUsers({});
+      isCurrentUserSelected.current = false;
       setSelectedLeague(leagueArg);
 
       try {
@@ -340,22 +346,6 @@ export function useComparingPageModel() {
 
         setOverrideUsers(nextUsers);
 
-        if (shouldPreserveSelectedUsers) {
-          const nextSelectedUsers = Object.keys(previousSelectedUsers).reduce(
-            (acc, userId) => {
-              if (nextUsers[userId]) {
-                acc[userId] = previousSelectedUsers[userId];
-              }
-              return acc;
-            },
-            {} as { [key: string]: string },
-          );
-          setSelectedUsers(nextSelectedUsers);
-          isCurrentUserSelected.current = Boolean(
-            currentUser?.id && nextSelectedUsers[currentUser.id],
-          );
-        }
-
         return nextUsers;
       } catch (error) {
         const message = getErrorMessage(
@@ -366,12 +356,7 @@ export function useComparingPageModel() {
         return {};
       }
     },
-    [
-      showChampSelection,
-      selectedUsers,
-      currentUser,
-      showError,
-    ],
+    [currentUser, showError],
   );
 
   const handleUserSelection = useCallback(
@@ -384,8 +369,8 @@ export function useComparingPageModel() {
       const selectedUsersSnapshot = selectedUsersRef.current;
       const effectiveSeriesIdForBets = seriesId ?? selectedSeries;
       if (
-        showSeriesSelection &&
         effectiveSeriesIdForBets &&
+        effectiveSeriesIdForBets !== CHAMPIONS_SERIES_ID &&
         !allSeriesBets[effectiveSeriesIdForBets]
       ) {
         // Explicit seriesId (series switch): guess fetch does not need bets in memory yet.
@@ -415,20 +400,8 @@ export function useComparingPageModel() {
       }
 
       const effectiveSeriesId = seriesId ?? selectedSeries;
-      if (showSeriesSelection && !effectiveSeriesId) {
+      if (!effectiveSeriesId) {
         return;
-      }
-      if (showChampSelection && !selectedStage) {
-        return;
-      }
-
-      let champRefetchKey: string | null = null;
-      if (showChampSelection && forceRefetch) {
-        champRefetchKey = `${selectedStage}:${userId}:${selectedTournamentId ?? "no-tournament"}`;
-        if (inFlightChampRefetchesRef.current.has(champRefetchKey)) {
-          return;
-        }
-        inFlightChampRefetchesRef.current.add(champRefetchKey);
       }
 
       setIsLoadingUser(true);
@@ -442,7 +415,39 @@ export function useComparingPageModel() {
           const isCurrentUser = userId === currentUser?.id;
           const id = seriesId ? seriesId : selectedSeries;
 
-          if (showSeriesSelection) {
+          if (id === CHAMPIONS_SERIES_ID) {
+            // One request per champion stage, sharing the Champ mode's query cache.
+            const stages = championBetStages(passedStages);
+            const perStage = await Promise.all(
+              stages.map((stage) =>
+                queryClient.ensureQueryData({
+                  queryKey: [
+                    "champComparisonGuesses",
+                    isCurrentUser ? "self" : "user",
+                    stage,
+                    userId,
+                    selectedTournamentId,
+                  ],
+                  queryFn: async () => {
+                    const response = await axiosInstance.get(
+                      `playoffs-stage/getUserGuesses/${stage}/${userId}`,
+                    );
+                    return response.data;
+                  },
+                  staleTime: 5 * 60 * 1000,
+                  gcTime: 10 * 60 * 1000,
+                }),
+              ),
+            );
+            const byStage: UserAllStagesChampGuessesMap[string] = {};
+            stages.forEach((stage, index) => {
+              byStage[stage] = perStage[index] as UserChampGuessesMap[string];
+            });
+            setUserAllStagesChampGuesses((prev) => ({
+              ...prev,
+              [userId]: byStage,
+            }));
+          } else {
             const queryKey = [
               isCurrentUser ? "seriesGuessesSelf" : "seriesGuesses",
               id,
@@ -467,30 +472,6 @@ export function useComparingPageModel() {
             setUsersGuesses((prev) => ({
               ...prev,
               [userId]: data,
-            }));
-          } else if (showChampSelection) {
-            const queryKey = [
-              "champComparisonGuesses",
-              isCurrentUser ? "self" : "user",
-              selectedStage,
-              userId,
-              selectedTournamentId,
-            ];
-            const cached = await queryClient.ensureQueryData({
-              queryKey,
-              queryFn: async () => {
-                const response = await axiosInstance.get(
-                  `playoffs-stage/getUserGuesses/${selectedStage}/${userId}`,
-                );
-                return response.data;
-              },
-              staleTime: 5 * 60 * 1000,
-              gcTime: 10 * 60 * 1000,
-            });
-
-            setUserChampGuesses((prev) => ({
-              ...prev,
-              [userId]: cached as UserChampGuessesMap[string],
             }));
           }
 
@@ -526,9 +507,6 @@ export function useComparingPageModel() {
         );
         if (message) showError(message);
       } finally {
-        if (champRefetchKey) {
-          inFlightChampRefetchesRef.current.delete(champRefetchKey);
-        }
         setIsLoadingUser(false);
       }
     },
@@ -539,11 +517,9 @@ export function useComparingPageModel() {
       users,
       currentUser?.id,
       selectedSeries,
-      showSeriesSelection,
-      showChampSelection,
-      selectedStage,
       selectedTournamentId,
       queryClient,
+      passedStages,
       isLoadingSeriesBets,
       isFetchingSeriesBets,
       isSeriesBetsFetched,
@@ -554,12 +530,18 @@ export function useComparingPageModel() {
     if (
       !isCurrentUserSelected.current &&
       selectedSeries &&
-      allSeriesBets[selectedSeries] &&
+      (allSeriesBets[selectedSeries] || isChampionsSeries) &&
       currentUser?.id
     ) {
       void handleUserSelection(currentUser.id);
     }
-  }, [currentUser?.id, selectedSeries, allSeriesBets, handleUserSelection]);
+  }, [
+    currentUser?.id,
+    selectedSeries,
+    allSeriesBets,
+    isChampionsSeries,
+    handleUserSelection,
+  ]);
 
   useEffect(() => {
     if (isLoadingComparison || !comparisonData || defaultLeagueInitRef.current) {
@@ -575,13 +557,13 @@ export function useComparingPageModel() {
   }, [isLoadingComparison, comparisonData, league, loadLeagueUsers]);
 
   useEffect(() => {
-    if (!showSeriesSelection || !seriesCatalog.length || selectedSeries) {
+    if (!seriesCatalog.length || selectedSeries) {
       return;
     }
     const first = seriesCatalog[0];
     setSelectedSeries(first.id);
     setSelectedSeriesName(`${first.team1} vs ${first.team2} (${first.round})`);
-  }, [showSeriesSelection, seriesCatalog, selectedSeries]);
+  }, [seriesCatalog, selectedSeries]);
 
   const setInitialsComprison = useCallback(async () => {
     setIsLoadingInitial(true);
@@ -596,7 +578,6 @@ export function useComparingPageModel() {
     setSelectedSeriesName(
       `${firstCatalog.team1} vs ${firstCatalog.team2} (${firstCatalog.round})`,
     );
-    setShowSeriesSelection(true);
 
     const extraUsers =
       compareTargetUser && secondUserId === compareTargetUser.id
@@ -687,54 +668,9 @@ export function useComparingPageModel() {
   const handleOpenModal = useCallback(() => setOpen(true), []);
   const handleCloseModal = useCallback(() => setOpen(false), []);
 
-  const handleChangeType = useCallback(
-    (event: React.ChangeEvent<HTMLInputElement>) => {
-      setComparisonType(event.target.value);
-      setSelectedUsers({});
-      isCurrentUserSelected.current = false;
-      setSelectedLeague(undefined);
-
-      switch (event.target.value) {
-        case "Champ":
-          setShowSeriesSelection(false);
-          setShowChampSelection(true);
-          setSelectedSeries("");
-          setSelectedSeriesName("");
-          break;
-        case "Series":
-          setShowSeriesSelection(true);
-          setShowChampSelection(false);
-          setSelectedStage("");
-          break;
-      }
-    },
-    [],
-  );
-
   const handleBetsType = useCallback(
     (event: React.ChangeEvent<HTMLInputElement>) => {
       setBetsType(event.target.value);
-    },
-    [],
-  );
-
-  useEffect(() => {
-    if (selectedStage && showChampSelection) {
-      for (const userId of selectedUserIds) {
-        void handleUserSelection(userId, undefined, true);
-      }
-    }
-  }, [
-    selectedStage,
-    showChampSelection,
-    selectedUserIds,
-    selectedUserIdsKey,
-    handleUserSelection,
-  ]);
-
-  const handleStageSelection = useCallback(
-    (event: import("@mui/material").SelectChangeEvent<string>) => {
-      setSelectedStage(event.target.value);
     },
     [],
   );
@@ -763,10 +699,10 @@ export function useComparingPageModel() {
       if (ids.length > Object.keys(selectedUsers).length) {
         for (const id of ids) {
           if (!(id in selectedUsers)) {
-            if (selectedSeries || selectedStage) {
+            if (selectedSeries) {
               void handleUserSelection(id);
             } else {
-              notify.warning("Choose a series or stage first.");
+              notify.warning("Choose a series first.");
             }
           }
         }
@@ -783,7 +719,6 @@ export function useComparingPageModel() {
       maxSelectedUsers,
       handleUserSelection,
       selectedSeries,
-      selectedStage,
       handleRemoveUser,
     ],
   );
@@ -850,24 +785,19 @@ export function useComparingPageModel() {
     selectedSeries,
     selectedSeriesName,
     selectedUsers,
-    selectedStage,
     selectedLeague,
     usersGuesses,
-    userChampGuesses,
+    userAllStagesChampGuesses,
+    isChampionsSeries,
     searchResults,
     overallAutocompleteOptions,
-    comparisonType,
     betsType,
-    showSeriesSelection,
-    showChampSelection,
     open,
     isLoadingInitial,
     isLoadingUser,
     handleOpenModal,
     handleCloseModal,
-    handleChangeType,
     handleBetsType,
-    handleStageSelection,
     handleLeagueSelection,
     handleSeriesSelection,
     handleSelectionUsers,
